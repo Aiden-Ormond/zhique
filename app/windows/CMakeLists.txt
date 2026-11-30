@@ -10,6 +10,9 @@ set(BINARY_NAME "zhique")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# 兼容 VS 2026 / MSVC 14.5x：flutter_local_notifications_windows 仍使用 <experimental/coroutine>
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)

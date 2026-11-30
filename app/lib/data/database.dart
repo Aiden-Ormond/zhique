@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:zhique_core/zhique_core.dart';
 
 /// 本地 SQLite 数据库：任务、学生、试卷、成绩、模型、日志、键值配置、原始文件索引。

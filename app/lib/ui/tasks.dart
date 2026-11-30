@@ -113,14 +113,15 @@ class _TaskDetailPageState extends State<TaskDetailPage> {
   @override
   Widget build(BuildContext context) {
     final state = ZhiqueScope.of(context);
-    GradingTask? task;
+    GradingTask? found;
     for (final t in state.tasks) {
-      if (t.id == widget.taskId) task = t;
+      if (t.id == widget.taskId) found = t;
     }
-    if (task == null && state.activeTask?.id == widget.taskId) task = state.activeTask;
-    if (task == null) {
+    if (found == null && state.activeTask?.id == widget.taskId) found = state.activeTask;
+    if (found == null) {
       return Scaffold(appBar: AppBar(title: const Text('任务详情')), body: const Center(child: Text('任务不存在')));
     }
+    final task = found;
     final eta = state.activeEta;
     final progress = task.progress;
     final isRunning = state.activeTask?.id == task.id &&

@@ -23,7 +23,7 @@ ThemeData buildZhiqueTheme(Brightness brightness) {
         fontWeight: FontWeight.w600,
       ),
     ),
-    cardTheme: CardTheme(
+    cardTheme: CardThemeData(
       elevation: 0,
       color: isDark ? const Color(0xFF191C22) : Colors.white,
       surfaceTintColor: Colors.transparent,
