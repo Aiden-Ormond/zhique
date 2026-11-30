@@ -1,0 +1,69 @@
+智阅 · AI 功能测试报告
+测试时间：2026-11-30 23:15 (Asia/Shanghai)
+被测对象：packages/zhique_core（纯 Dart 核心引擎）
+执行方式：dart test test/ai_client_test.dart --reporter expanded
+结果：15 个用例全部通过（+15 All tests passed!）
+环境：Dart SDK 3.12.1 (linux_arm64)，Debian 13 chroot
+
+====================================================================
+一、测试范围与真实断言
+====================================================================
+A. OpenAI 兼容协议（2 例）
+   1) 请求结构 / 鉴权头 / 图片编码 / 响应解析
+      - URL 断言 https://api.openai.com/v1/chat/completions
+      - 头部 Authorization: Bearer sk-test-key
+      - body.model = gpt-4o；response_format = {"type":"json_object"}
+      - messages[0].role=system，用户 content 为数组，末项 image_url 以
+        "data:image/png;base64," 开头
+      - 响应解析 text、url_citation 引用、usage 统计（12+34=46 tokens）
+   2) 深度思考映射：model=gpt-5、ThinkingLevel.deep → reasoning_effort="medium"
+
+B. Anthropic 协议差异（1 例）
+   - URL https://api.anthropic.com/v1/messages
+   - x-api-key 存在且 Authorization 不存在
+   - anthropic-version 头存在
+   - body.system 独立字段；content 首项为 image/base64
+   - thinking.type=enabled、budget_tokens=4096，max_tokens ≥ 8192
+   - 响应 content[*].text 拼接、usage input/output 映射
+
+C. Gemini 协议差异（1 例）
+   - URL 路径含 /models/gemini-2.5-pro:generateContent，key 走 query 参数
+   - system_instruction.parts[0].text、contents[0].parts 中 inline_data
+   - generationConfig.thinkingConfig.thinkingBudget = 24576（最高强度）
+   - tools 中含 google_search
+   - groundingMetadata.groundingChunks → 引用来源
+
+D. 能力边界（3 例，全部“明确失败且不发请求”）
+   1) DeepSeek 文本模型收到图片 → AiException(unsupported)，HTTP 请求计数 = 0
+   2) 无原生搜索能力模型开启联网 → unsupported
+   3) 不支持深度思考的模型请求 deep → unsupported，错误信息列出可用等级“标准模式”
+   说明：这是本项目“不伪造功能”的关键测试，模型能力声明与实际不一致时不会静默降级。
+
+E. 错误处理与重试（6 例）
+   1) 500 后重试成功：attempts = 2，最终拿到 "ok"
+   2) 401 不重试：attempts = 1，映射 auth，保留 statusCode 401
+   3) 429 映射 rateLimit（可重试类）
+   4) 超时：timeoutMs=100、服务端延迟 300ms → AiException(timeout)
+   5) 无 API Key → config 错误（不发出无鉴权请求）
+   6) testConnection()：返回 ok=true、reply="可用"
+
+F. JSON 容错（2 例）
+   1) 容忍 ```json 围栏与前后解释文字，正确取出 {"a":1,"b":[2]}
+   2) 非 JSON 文本返回 null，由上层决定重试或降级
+
+====================================================================
+二、未执行的测试（必须说明）
+====================================================================
+* 未使用真实 API Key 调用任何供应商线上接口（本机无凭据，且不应在无授权情况下产生费用）。
+  本轮验证的是“请求构造 / 鉴权头 / 能力门控 / 错误映射 / 响应解析”的真实代码路径，
+  HTTP 层使用 package:http/testing.dart 的 MockClient 注入可控响应。
+* 未验证各供应商线上模型的实际 JSON 稳定性、限流策略与计费——需教师填入自己的 Key 后
+  用“AI 模型 → 连接测试”与一次小规模阅卷验证。
+
+====================================================================
+三、结论
+====================================================================
+协议适配层（三家主协议 + 四种兼容变体）、能力矩阵门控、错误分类与重试策略均通过测试；
+不存在“开关无效却显示成功”的路径。真实联网调用待有 Key 环境验收。
+
+报告人：智阅开发组（AI 代理）

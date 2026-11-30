@@ -1,0 +1,32 @@
+#include "resource.h"
+
+IDI_APP_ICON ICON "resources/app_icon.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,1
+ PRODUCTVERSION 1,0,0,1
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404b0"
+        BEGIN
+            VALUE "CompanyName", "炸裂小學生"
+            VALUE "FileDescription", "智阅 · 智能 AI 阅卷系统"
+            VALUE "FileVersion", "1.0.0.1"
+            VALUE "InternalName", "zhique"
+            VALUE "LegalCopyright", "Copyright (C) 2026 炸裂小學生"
+            VALUE "OriginalFilename", "智阅.exe"
+            VALUE "ProductName", "智阅"
+            VALUE "ProductVersion", "1.0.0.1"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x804, 1200
+    END
+END

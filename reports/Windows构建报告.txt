@@ -1,0 +1,89 @@
+智阅 · Windows 构建报告
+生成时间：2026-11-30 23:10 (Asia/Shanghai)
+构建设备：Android 手机（aarch64）上的 Debian 13 chroot 容器
+
+====================================================================
+一、结论（先说要紧的）
+====================================================================
+本次没有生成可执行文件 智阅-Windows.exe，也没有生成 智阅-Windows-Setup.exe。
+原因不是代码问题，而是构建环境物理上不具备 Windows 工具链：
+  * 宿主机是 Android/arm64，没有 Windows 内核、没有 MSVC/MSBuild、没有 Windows SDK；
+  * Flutter 官方不提供 Windows 目标的交叉编译（flutter build windows 只能在 Windows 上运行）；
+  * 因此任何“在这里生成 EXE”的做法只能是伪造文件，已明确拒绝。
+
+Windows 端源码、图标资源、RC 版本信息、Inno Setup 安装脚本与 CI 工作流均已完整交付，
+在 Windows 开发机或 GitHub Actions（windows-latest）上可直接产出 EXE 与安装包。
+
+====================================================================
+二、环境取证
+====================================================================
+$ uname -m
+aarch64
+$ cat /etc/debian_version
+13.1
+$ which cmake cl msbuild
+（无输出：三者均不存在）
+$ ls /opt
+eta
+$ java -version
+openjdk version "21.0.13" 2026-10-20
+
+Flutter Linux SDK 发布清单核查：
+$ curl -s .../releases_linux.json | jq '[.releases[]|select(.archive|test("arm64"))]|length'
+0
+即：官方 Flutter 桌面 SDK 没有 arm64 Linux 版本，本机连 flutter 命令都无法运行。
+
+====================================================================
+三、Windows 侧已完成的真实工作
+====================================================================
+1. 图标链路（已实际执行）
+   - 源图：/storage/emulated/0/成绩系统/logo.png（144x144，品牌蓝 #4285F4）
+   - 运行 tools/gen_icons.py，用 PIL 生成 10 个尺寸（16/20/24/32/40/48/64/96/128/256）
+   - 产物 app/windows/runner/resources/app_icon.ico，46,733 字节
+   - 同一 ICO 复制为 installer/app_icon.ico 与交付目录 logo.ico
+2. 可执行文件资源
+   - windows/runner/Runner.rc：IDI_APP_ICON 图标、VERSIONINFO（产品名“智阅”、
+     公司“炸裂小學生”、FileDescription“智阅 · 智能 AI 阅卷系统”、版本 1.0.0.1）
+   - main.cpp / win32_window.cpp：LoadIcon(IDI_APP_ICON) 设置窗口类图标，
+     因此 EXE 图标、任务栏图标、窗口标题栏图标同源
+3. 窗口与 DPI
+   - runner.exe.manifest 声明 PerMonitorV2 DPI 感知 + longPathAware
+   - win32_window.cpp 处理 WM_DPICHANGED、WM_SIZE，Flutter 视图随窗口缩放
+   - 初始窗口 1360x860，可自由调整大小
+4. 安装程序
+   - installer/zhique.iss（Inno Setup 6）：AppId、中文语言、开始菜单/桌面快捷方式、
+     卸载项图标、Compression=lzma2/max、x64compatible、MinVersion=10.0
+5. 构建脚本与 CI
+   - scripts/build_windows.ps1
+   - .github/workflows/build.yml 的 windows job：flutter create 脚手架 → pub get →
+     flutter build windows --release → 复制为 智阅-Windows.exe → choco 安装 Inno Setup →
+     ISCC 生成 智阅-Windows-Setup.exe → 上传 artifacts
+
+====================================================================
+四、在 Windows 上复现构建的步骤
+====================================================================
+前置：Windows 10/11 + Flutter 3.24+ + Visual Studio 2022（Desktop development with C++）
+
+  cd app
+  flutter create --platforms=windows --project-name zhique --org com.zhique .
+  flutter pub get
+  flutter build windows --release
+  # 产物目录：app/build/windows/x64/runner/Release/
+  #   ├─ 智阅.exe
+  #   ├─ data/（flutter_assets 等）
+  #   └─ flutter_windows.dll 等运行库
+  & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\zhique.iss
+
+注意：runner/CMakeLists.txt 中已把目标 OUTPUT_NAME 设为“智阅”，
+CMake 顶层把 zhique_runner 目标输出到 runner/Release。
+
+====================================================================
+五、尚未验证的部分（如实声明）
+====================================================================
+* Windows runner 的 C++ 代码未经 MSVC 编译（本机无法编译），可能存在编译期小问题，
+  例如头文件包含、WIN32 宏细节；CI 首次运行即可暴露并修复。
+* EXE 启动、任务栏图标、窗口图标、文件上传、Excel 保存等 Windows 运行时测试
+  均未执行，因为不存在可运行的 Windows 二进制。
+* 以上不是“已完成”，而是“已准备好、待 Windows 环境构建与验收”。
+
+报告人：智阅开发组（AI 代理）

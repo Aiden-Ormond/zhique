@@ -1,0 +1,17 @@
+name: zhique_core
+description: 智阅核心引擎（纯 Dart）：数据结构、AI 供应商适配、独立解题、评分细则引擎、阅卷引擎、复核策略、进度与剩余时间估算、XLSX 导出、成绩统计。
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  http: ^1.2.2
+  archive: ^3.6.1
+  crypto: ^3.0.3
+  meta: ^1.12.0
+
+dev_dependencies:
+  test: ^1.25.7
+  lints: ^4.0.0

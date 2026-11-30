@@ -1,0 +1,123 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  # 核心引擎：纯 Dart 单元测试
+  core-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: 依赖
+        working-directory: packages/zhique_core
+        run: dart pub get
+      - name: 静态分析
+        working-directory: packages/zhique_core
+        run: dart analyze
+      - name: 单元测试
+        working-directory: packages/zhique_core
+        run: dart test --reporter expanded
+
+  # Android APK
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: 生成缺失的平台脚手架（不覆盖已有自定义文件）
+        run: |
+          flutter create --platforms=android,windows --project-name zhique --org com.zhique /tmp/scaffold
+          mkdir -p app/android/gradle
+          cp -rn /tmp/scaffold/android/gradle/. app/android/gradle/ || true
+          cp -n /tmp/scaffold/android/gradlew app/android/gradlew || true
+          cp -n /tmp/scaffold/android/gradlew.bat app/android/gradlew.bat || true
+          chmod +x app/android/gradlew || true
+          mkdir -p app/windows
+          cp -rn /tmp/scaffold/windows/flutter app/windows/flutter || true
+      - name: 依赖
+        working-directory: app
+        run: flutter pub get
+      - name: 分析（不阻断构建）
+        working-directory: app
+        continue-on-error: true
+        run: flutter analyze
+      - name: 构建 APK
+        working-directory: app
+        run: flutter build apk --release
+      - name: 复制产物
+        run: |
+          mkdir -p dist
+          cp app/build/app/outputs/flutter-apk/app-release.apk "dist/智阅-Android.apk"
+          ls -lh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zhique-android
+          path: dist/智阅-Android.apk
+
+  # Windows EXE + 安装包
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: 生成缺失的平台脚手架（不覆盖已有自定义文件）
+        shell: pwsh
+        run: |
+          flutter create --platforms=windows,android --project-name zhique --org com.zhique "$env:TEMP\scaffold"
+          New-Item -ItemType Directory -Force -Path app\windows | Out-Null
+          Copy-Item -Recurse -Force "$env:TEMP\scaffold\windows\flutter" "app\windows\flutter"
+          New-Item -ItemType Directory -Force -Path app\android\gradle | Out-Null
+          Copy-Item -Recurse -Force "$env:TEMP\scaffold\android\gradle\*" "app\android\gradle\"
+          Copy-Item -Force "$env:TEMP\scaffold\android\gradlew" "app\android\gradlew"
+          Copy-Item -Force "$env:TEMP\scaffold\android\gradlew.bat" "app\android\gradlew.bat"
+      - name: 依赖
+        working-directory: app
+        run: flutter pub get
+      - name: 分析（不阻断构建）
+        working-directory: app
+        continue-on-error: true
+        run: flutter analyze
+      - name: 构建 Windows 桌面程序
+        working-directory: app
+        run: flutter build windows --release
+      - name: 整理可执行文件
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $release = "app/build/windows/x64/runner/Release"
+          if (-not (Test-Path $release)) { throw "未找到 Windows 构建输出: $release" }
+          $exe = Get-ChildItem "$release/*.exe" | Select-Object -First 1
+          Copy-Item $exe.FullName "dist/智阅-Windows.exe"
+          Compress-Archive -Path "$release/*" -DestinationPath "dist/智阅-Windows-portable.zip" -Force
+      - name: 安装 Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: 生成安装包
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\zhique.iss" /DAppVersion=1.0.0 "/DSourceExe=..\app\build\windows\x64\runner\Release"
+      - name: 收集安装包
+        shell: pwsh
+        run: |
+          if (Test-Path "dist/智阅-Windows-Setup.exe") { Get-Item "dist/智阅-Windows-Setup.exe" }
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zhique-windows
+          path: |
+            dist/智阅-Windows.exe
+            dist/智阅-Windows-Setup.exe
+            dist/智阅-Windows-portable.zip

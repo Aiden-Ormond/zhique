@@ -1,0 +1,82 @@
+智阅 · Android 构建报告
+生成时间：2026-11-30 23:12 (Asia/Shanghai)
+构建设备：Android 手机（aarch64）上的 Debian 13 chroot 容器，root
+
+====================================================================
+一、结论
+====================================================================
+本次没有生成 智阅-Android.apk。工程代码、Android 清单、Gradle 配置、
+自适应图标与启动页均已就绪，但本机缺少可运行的 Flutter SDK，无法执行
+flutter build apk；也没有可用的 x86_64 环境运行 Flutter 的 Android 引擎产物。
+
+已确认的事实：
+  * 官方 Flutter Linux SDK 无 arm64 版本（releases_linux.json 中 arm64 归档数量为 0）；
+  * 本机 Dart SDK 3.12.1 (linux_arm64) 可用 —— 仅能运行纯 Dart 核心引擎与测试，
+    不能替代 Flutter 工具链（widget 编译、Android 打包、引擎 AOT 均需要 Flutter）；
+  * Debian 提供 arm64 的 android-sdk-build-tools/apksigner，但 Flutter 的 Android
+    构建还依赖 x86_64 的引擎产物与 gradle 插件生态，本机内存仅约 1GB 可用，
+    强行安装 x86_64 工具链 + qemu 不具可行性。
+
+====================================================================
+二、已完成的 Android 配置（真实文件）
+====================================================================
+AndroidManifest.xml
+  - applicationId/namespace：com.zhique.grader
+  - minSdk 26（Android 8.0）、targetSdk 35、compileSdk 35
+  - 权限：INTERNET、ACCESS_NETWORK_STATE、POST_NOTIFICATIONS、
+          READ_EXTERNAL_STORAGE(maxSdk 32)、READ_MEDIA_IMAGES
+  - 主 Activity：.MainActivity（FlutterActivity），launchMode=singleTop
+  - 启动主题：@style/LaunchTheme（launch_background 白底居中 logo）
+
+图标（由 logo.png 实际生成，非重绘）
+  mipmap-mdpi/ic_launcher.png        48x48
+  mipmap-hdpi/ic_launcher.png        72x72
+  mipmap-xhdpi/ic_launcher.png       96x96
+  mipmap-xxhdpi/ic_launcher.png     144x144
+  mipmap-xxxhdpi/ic_launcher.png    192x192
+  mipmap-*/ic_launcher_foreground.png（108dp 画布，图形占 66dp 安全区）
+  mipmap-anydpi-v26/ic_launcher.xml（adaptive-icon：白底 + 前景 + monochrome）
+  values/ic_launcher_background.xml（#FFFFFF）
+
+Gradle
+  android/settings.gradle（declarative plugins，AGP 8.5.2 / Kotlin 1.9.24）
+  android/build.gradle、android/gradle.properties（-Xmx4G）
+  app/build.gradle：JVM 17，release 可选外部 keystore（-PZHIQUE_KEYSTORE 等），
+  未提供时退回 debug 签名以便安装测试
+
+UI 适配
+  - 手机：底部 NavigationBar（首页/任务/统计/我的）
+  - 平板（≥700dp）：NavigationRail + 内容双栏
+  - 桌面/大屏（≥900dp）：Windows 左侧导航 + 顶部工具栏
+  - 动态取色：ColorScheme.fromSeed(#4285F4)，支持浅色/深色/跟随系统
+
+后台与通知
+  - flutter_local_notifications 初始化（Android 渠道 zhique_grading，进度通知 ongoing）
+  - 任务进度实时更新通知；结束后发送完成通知
+  - 局限见“已知问题.txt”：未接入前台服务插件，进程被系统回收后任务停在已持久化进度
+
+====================================================================
+三、构建方式（在有 Flutter 的机器/CI 上）
+====================================================================
+  cd app
+  flutter create --platforms=android --project-name zhique --org com.zhique .
+  flutter pub get
+  flutter analyze
+  flutter build apk --release
+  # 产物：app/build/app/outputs/flutter-apk/app-release.apk
+CI：.github/workflows/build.yml 的 android job（ubuntu-latest + JDK 17 + Flutter stable），
+构建后重命名为 智阅-Android.apk 并上传 artifact。
+
+发布签名：
+  flutter build apk --release \
+    -PZHIQUE_KEYSTORE=/abs/path/zhique.jks -PZHIQUE_STORE_PASSWORD=*** \
+    -PZHIQUE_KEY_ALIAS=zhique -PZHIQUE_KEY_PASSWORD=***
+
+====================================================================
+四、未执行的测试（如实声明）
+====================================================================
+APK 安装、应用启动、Logo 显示、文件选择、上传、模型配置、联网搜索、深度思考、
+阅卷流程、Excel 保存、手机/平板适配、后台任务通知、数据保存 —— 均未在 Android
+真机上执行，因为没有生成 APK。上述功能已在代码层实现，但需要构建后验收。
+
+报告人：智阅开发组（AI 代理）
